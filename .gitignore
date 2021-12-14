@@ -80,3 +80,5 @@ auspice/sars-cov-2-belgium_delta*
 scripts/data_manipulation/gisaid_meta_to_nextstrain/*.xlsx
 
 *.#*
+auspice/*AY.4.2*
+auspice/*omicron*
