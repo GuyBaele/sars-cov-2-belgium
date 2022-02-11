@@ -1,3 +1,62 @@
+# def _get_compressed_metadata_fname(wildcards):
+#     import os
+#     all_gisaid_data = os.listdir("data/gisaid")
+#     metadata_files = []
+#     for fname in all_gisaid_data:
+#         if "metadata" in fname:
+#             metadata_files.append(fname)
+#             if len(metadata_files) == 0:
+#                 raise FileExistsError
+#             return {metadata_files[-1]}
+
+# def _get_compressed_sequence_fname(wildcards):
+#     import os
+#     all_gisaid_data = os.listdir("data/gisaid")
+#     seq_files = []
+#     for fname in all_gisaid_data:
+#         if "seq" in fname:
+#             seq_files.append(fname)
+#     if len(seq_files) == 0:
+#         raise FileExistsError
+#     return {seq_files[-1]}
+
+# rule extract_metadata:
+#     input:
+#         compressed_metadata = _get_compressed_metadata_fname
+#     output:
+#         metadata = "data/metadata.tsv"
+#     shell:
+#         """
+#         cd data/metadata && gunzip -c {input.compressed_metadata} > {output.metadata}
+#         """
+
+# rule extract_sequences:
+#     input:
+#         compressed_sequences = _get_compressed_sequence_fname
+#     output:
+#         sequences = "data/sequences.fasta"
+#     shell:
+#         """
+#         cd data/metadata && \
+#         tar xvzf {input.compressed_sequences} && \
+#         mv sequences.fasta {output.sequences}
+#         """
+
+# This dummy rule can be uncommented (and the rule below commented)
+# in order to bypass the lengthy runtime of build_datasets.py
+# rule generate_master_dataset:
+#     input:
+#         sequences = "data/sequences.fasta",
+#         metadata = "data/metadata.tsv"
+#     output:
+#         sequences = "data/ALL_SEQUENCES.fasta",
+#         metadata = "data/ALL_METADATA.tsv"
+#     log:
+#         "logs/generate_master_dataset.txt"
+#     shell:
+#         "touch {log}"
+
+
 rule generate_master_dataset:
     input:
         sequences = "data/sequences.fasta",
@@ -47,33 +106,55 @@ rule adjust_metadata_regions:
             --output {output.metadata} 2>&1 | tee {log}
         """
 
+# rule tree:
+#     message: "Building tree"
+#     input:
+#         alignment = rules.generate_alignment.output.alignment
+#     output:
+#         tree = "results/{build_name}/tree_raw.nwk"
+#     params:
+#         args = lambda w: config["tree"].get("tree-builder-args","") if "tree" in config else ""
+#     log:
+#         "logs/tree_{build_name}.txt"
+#     benchmark:
+#         "benchmarks/tree_{build_name}.txt"
+#     threads: 8
+#     resources:
+#         # Multiple sequence alignments can use up to 40 times their disk size in
+#         # memory, especially for larger alignments.
+#         # Note that Snakemake >5.10.0 supports input.size_mb to avoid converting from bytes to MB.
+#         mem_mb=lambda wildcards, input: 40 * int(input.size / 1024 / 1024)
+#     conda: config["conda_environment"]
+#     shell:
+#         """
+#         augur tree \
+#             --alignment {input.alignment} \
+#             --tree-builder-args {params.args} \
+#             --output {output.tree} \
+#             --nthreads {threads} 2>&1 | tee {log}
+#         """
 rule tree:
     message: "Building tree"
     input:
         alignment = rules.generate_alignment.output.alignment
     output:
         tree = "results/{build_name}/tree_raw.nwk"
-    params:
-        args = lambda w: config["tree"].get("tree-builder-args","") if "tree" in config else ""
     log:
         "logs/tree_{build_name}.txt"
-    benchmark:
-        "benchmarks/tree_{build_name}.txt"
-    threads: 8
+    threads: 6
     resources:
-        # Multiple sequence alignments can use up to 40 times their disk size in
-        # memory, especially for larger alignments.
-        # Note that Snakemake >5.10.0 supports input.size_mb to avoid converting from bytes to MB.
         mem_mb=lambda wildcards, input: 40 * int(input.size / 1024 / 1024)
     conda: config["conda_environment"]
     shell:
         """
-        augur tree \
-            --alignment {input.alignment} \
-            --tree-builder-args {params.args} \
-            --output {output.tree} \
-            --nthreads {threads} 2>&1 | tee {log}
+        iqtree \
+            -nt 18 \
+            -m GTR+F+R2 \
+            --redo \
+            -s {input.alignment} \
+            -v > {log} && mv results/fastas/{wildcards.build_name}.aligned.fasta.treefile {output.tree}
         """
+
 
 rule refine:
     message:
