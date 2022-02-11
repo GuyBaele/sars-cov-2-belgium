@@ -81,3 +81,6 @@ scripts/data_manipulation/gisaid_meta_to_nextstrain/*.xlsx
 
 *.#*
 auspice/*AY.4.2*
+data/sequence_lists/rwanda*
+auspice/sars-cov-2-belgium_B.1.214*
+auspice/sars-cov-2-belgium_eta_small*
