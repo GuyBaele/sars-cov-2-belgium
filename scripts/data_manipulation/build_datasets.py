@@ -1,27 +1,41 @@
+# -*- coding: utf-8 -*-
 """build_datasets.py
 
+A script to convert several input fasta and metadata files
+into the single pair of metadata and fasta files for use
+in the Belgian SARS-CoV-2 nextstrain pipeline.
+
+Example:
+    Here's how you can run this thing
+
+        $ python build_datasets.py
 """
 from __future__ import print_function
 
 import datetime as dt
+import io
 import json
 # import multiprocessing as mp
 import os
 import random
 import subprocess
 import sys
+from typing import Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
 from argh import dispatch_command  # type: ignore
 from Bio import SeqIO  # type: ignore
-from redis_cache import cache_it  # type: ignore
+# from redis_cache import cache_it  # type: ignore
 from tqdm import tqdm  # type: ignore
 
-CACHE_HOURS = 3
+# number of hours that data are cached for during debugging
+# CACHE_HOURS: int = 3
+
+# STDOUT_LOG = open("logs/build_datasets_stdout.log")
 
 
-def main():
+def main(testrun: bool = False) -> None:
     """The main process to follow for incorporating metadata files
     """
     # There should be two files that come from GISAID:
@@ -35,8 +49,12 @@ def main():
     #          -> "FASTA" and "metadata" links
     # After being downloaded and extracted with `gunzip`
     # they can be renamed/relocated to the paths shown below
-    gisaid_metadata = "data/metadata.tsv"
-    gisaid_fasta = "data/sequences.fasta"
+    if testrun:
+        gisaid_metadata = "data/test_metadata.tsv"
+        gisaid_fasta = "data/test_sequences.fasta"
+    else:
+        gisaid_metadata = "data/metadata.tsv"
+        gisaid_fasta = "data/sequences.fasta"
 
     # We expect to have a directory full of data (both sequence and metadata)
     # which is not on GISAID
@@ -55,36 +73,36 @@ def main():
     ##################
     # First, concatenate all the fasta files into one master fasta
     # This gives us two outputs:
-    #   recordIDs: set of all the record names (i.e. fasta headers)
+    #   record_ids: set of all the record names (i.e. fasta headers)
     #     that are included in the dataset
-    #   records: dictionary mapping the recordIDs to their associated sequence
+    #   records: dictionary mapping the record_ids to their associated sequence
     #     TODO: Change this to be just sequence length
     #           since that is all we really need
-    (recordIDs, records) = concat_and_write_fasta(
+    (record_ids, records) = concat_and_write_fasta(
         gisaid_fasta, non_gisaid_dir, OUTPUT_FASTA, sequence_names, exclude_names
     )
 
-    print(f"recordIDs: {len(recordIDs)}")
+    print(f"record_ids: {len(record_ids)}")
     print(f"records: {len(records)}")
 
-    # (recordIDs, records) = bypass_fasta_prep(OUTPUT_FASTA)
+    # (record_ids, records) = bypass_fasta_prep(OUTPUT_FASTA)
 
     # Second, concatenate all the associated metadata
     # This is a bit of a mess
     concat_and_write_metadata(
-        gisaid_metadata, non_gisaid_dir, OUTPUT_META_FNAME, recordIDs, records
+        gisaid_metadata, non_gisaid_dir, OUTPUT_META_FNAME, record_ids, records
     )
 
 
-def bypass_fasta_prep(fastaFile):
+def bypass_fasta_prep(fasta_filename):
     """Save a bunch of time during teting."""
     recIDs = set()
     recDict = {}
-    with open(fastaFile, "r") as f:
+    with open(fasta_filename, "r") as f:
         for record in tqdm(
             SeqIO.parse(f, "fasta"),
             desc="Reading fasta",
-            total=count_lines_in_fasta(fastaFile),
+            total=count_lines_in_fasta(fasta_filename),
         ):
             recIDs.add(record.id)
             recDict[record.id] = record
@@ -93,7 +111,13 @@ def bypass_fasta_prep(fastaFile):
 
 
 # @cache_it(limit=100000, expire=60*60*CACHE_HOURS)
-def concat_and_write_fasta(baseFname, fastaDir, oFname, sequence_set, exclude_set):
+def concat_and_write_fasta(
+    base_fname: str,
+    fasta_dir: str,
+    output_filename: str,
+    sequence_set: set,
+    exclude_set: set,
+):
     """
     Take a single fasta (containing multiple GISAID records) and add a
         set of other fasta records stored in a given directory to that
@@ -104,10 +128,10 @@ def concat_and_write_fasta(baseFname, fastaDir, oFname, sequence_set, exclude_se
 
     # Initialize empty lists for outputs
     records = []
-    recordIDs = set()
+    record_ids = set()
     duplicates = []
 
-    @cache_it(limit=1_000_000, expire=60 * 60 * CACHE_HOURS)
+    # @cache_it(limit=1_000_000, expire=60 * 60 * CACHE_HOURS)
     def check_record_validity(id):
         """A little helper to make check the following:
 
@@ -116,37 +140,36 @@ def concat_and_write_fasta(baseFname, fastaDir, oFname, sequence_set, exclude_se
         """
         if id in sequence_set:
             if id in exclude_set:
-                eprint(f"Excluding {id}")
+                # eprint(f"Excluding {id}")
                 return False
-            else:
-                return True
+            return True
         return False
 
     # Read the gisaid fasta
-    nLines = count_lines_in_fasta(baseFname)
-    print(f"Reading the base GISAID fasta: {baseFname}")
-    with open(baseFname, "r") as handle:
+    nLines = count_lines_in_fasta(base_fname)
+    print(f"Reading the base GISAID fasta: {base_fname}")
+    with io.open(base_fname, "r", encoding="ISO-8859-1") as handle:
         for record in tqdm(
-            SeqIO.parse(handle, "fasta"), desc="Nextstrain fasta import", total=nLines
+            SeqIO.parse(handle, "fasta"), desc="Nextstrain fasta import", total=nLines,
         ):
             # Check if a sequence with the same name already exists
-            if record.id not in recordIDs:
+            if record.id not in record_ids:
                 if check_record_validity(record.id):
                     records.append(record)
                     # Keep track of the sequence names that have been processed
-                    recordIDs.add(record.id)
+                    record_ids.add(record.id)
             else:
                 # If it already exists, warn the user
                 duplicates.append(f"WARNING: Duplicate record ID {record.id}.")
-    print(f"Added {len(recordIDs)} records")
+    print(f"Added {len(record_ids)} records")
 
-    process_non_gisaid_fastas(fastaDir, records, recordIDs, duplicates)
+    process_non_gisaid_fastas(fasta_dir, records, record_ids, duplicates)
 
     print(f"Final dataset size (in sequences): {len(records)}")
 
     # Write the output fasta
-    print(f"Writing {oFname}")
-    with open(oFname, "w") as output_handle:
+    print(f"Writing {output_filename}")
+    with open(output_filename, "w") as output_handle:
         SeqIO.write(records, output_handle, "fasta")
 
     # Write the list of duplicates, we care for debugging issues
@@ -160,10 +183,10 @@ def concat_and_write_fasta(baseFname, fastaDir, oFname, sequence_set, exclude_se
     # NOTE: This fucking sucks.
     new_records = {record.id: record for record in records}
 
-    return recordIDs, new_records
+    return record_ids, new_records
 
 
-def process_non_gisaid_fastas(fastaDir, records, recordIDs, duplicates):
+def process_non_gisaid_fastas(fasta_dir, records, record_ids, duplicates):
     # NOTE: The following logic is more or less deprecated, as we don't really
     #         use additional fastas at this point and just pull things from
     #         GISAID instead. That said, I'm keeping it in for now.
@@ -171,28 +194,30 @@ def process_non_gisaid_fastas(fastaDir, records, recordIDs, duplicates):
     #         clean up the whole process quite a bit
     # Now, process each of the files in the directory that
     # contains non-gisaid fastas
-    for fname in os.listdir(fastaDir):
+    for fname in os.listdir(fasta_dir):
         # Note: some of the files may be metadata files,
         # we only care about fastas for now
         if fname.endswith(".fasta"):
             print(f"Processing {fname}")
             # Keep track of how many sequences we add from additional files
             added = 0
-            with open(f"{fastaDir}/{fname}", "r") as handle:
+            with open(f"{fasta_dir}/{fname}", "r") as handle:
                 for record in tqdm(
                     SeqIO.parse(handle, "fasta"), desc=f"Importing {fname}"
                 ):
                     # Use the same logic as we did handling the gisaid fasta
-                    if record.id not in recordIDs:
+                    if record.id not in record_ids:
                         records.append(record)
-                        recordIDs.add(record.id)
+                        record_ids.add(record.id)
                         added += 1
                     else:
                         duplicates.append(f"Duplicate record ID: {record.id}.")
             print(f"Added {added} records")
 
 
-def concat_and_write_metadata(baseFname, metaDir, oFname, recordIDs, records):
+def concat_and_write_metadata(
+    base_fname, metaDir, output_filename, record_ids, records
+):
     """
     IMPORTANT: This function absolutely sucks. I'll try to
     break it apart into more sub-functions with time
@@ -222,7 +247,7 @@ def concat_and_write_metadata(baseFname, metaDir, oFname, recordIDs, records):
     drop_cols = ["#"]
 
     # First, we read in the GISAID metadata file
-    metadata = pd.read_csv(baseFname, sep="\t", header=0)
+    metadata = pd.read_csv(base_fname, sep="\t", header=0)
     print(f"Metadata original rows: {len(metadata)}")
 
     def reduce_metadata(df, ids):
@@ -236,7 +261,7 @@ def concat_and_write_metadata(baseFname, metaDir, oFname, recordIDs, records):
 
     dropRows = []
     # Reduce the metadata dataFrame so that it is more reasonable to work with
-    metadata = reduce_metadata(metadata, recordIDs)
+    metadata = reduce_metadata(metadata, record_ids)
     # Second, look at every file in the
     print(
         "Completed base metadata file import, now processing all excel spreadsheets in {metaDir}"
@@ -250,9 +275,9 @@ def concat_and_write_metadata(baseFname, metaDir, oFname, recordIDs, records):
             newMeta = newMeta.rename(columns=renames)
             # Slam in some "reasonable" assumptions:
             # our belgian sequences are probably european
-            newMeta["region"] = "Europe"
+            # newMeta["region"] = "Europe"
             # they are also probably Belgian (some are French)
-            newMeta["country"] = "Belgium"
+            # newMeta["country"] = "Belgium"
             # our ncov sequences are _hopefully_ ncov
             newMeta["virus"] = "ncov"
             # full genome
@@ -265,7 +290,7 @@ def concat_and_write_metadata(baseFname, metaDir, oFname, recordIDs, records):
             # gumming up the works. We use today's date
             newMeta["date_submitted"] = dt.date.today().strftime("%Y-%m-%d")
 
-            newMeta = reduce_metadata(newMeta, recordIDs)
+            newMeta = reduce_metadata(newMeta, record_ids)
             # Some things need to happen to every sequence individually
             # 1) remove year from sequence name (to match fasta)
             # 2) set country (if it isn't Belgium)
@@ -356,8 +381,8 @@ def concat_and_write_metadata(baseFname, metaDir, oFname, recordIDs, records):
 
     # metadata = coarse_downsample(metadata)
     # print(metadata)
-    print(f"Writing {oFname}")
-    metadata.to_csv(oFname, sep="\t", index=False)
+    print(f"Writing {output_filename}")
+    metadata.to_csv(output_filename, sep="\t", index=False)
 
 
 def spotcheck(df: pd.DataFrame, r: pd.Series, note: str) -> None:
@@ -439,7 +464,7 @@ def apply_location_corrections(
     return metadata
 
 
-@cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
+# @cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
 def read_all_sequence_lists():
     """Read all the .txt files in the sequence list directory
 
@@ -463,7 +488,7 @@ def read_all_sequence_lists():
     return allSeqs
 
 
-@cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
+# @cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
 def read_excludes():
     """Read the exclude list to give us the set of what we should ignore."""
     # Name of the file we are reading
@@ -481,7 +506,7 @@ def read_excludes():
     return exclude
 
 
-@cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
+# @cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
 def count_lines_in_fasta(fname):
     print(f"Processing {fname} for total fasta entries.")
     call = ["grep", "-c", '">"', fname]
@@ -551,9 +576,9 @@ def fix_location_map():
     fixfname = "data/source_files/municipalities_name_fixes.csv"
     with open(fixfname, "r") as f:
         for line in f.readlines():
-            l = line.strip("\n").split(",")
-            k = l[0]
-            v = l[1]
+            li = line.strip("\n").split(",")
+            k = li[0]
+            v = li[1]
             m[k] = v
     return m
 
