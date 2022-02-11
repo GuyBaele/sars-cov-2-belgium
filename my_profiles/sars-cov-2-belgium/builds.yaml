@@ -7,6 +7,26 @@ builds:
   #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
   #   title: "SARS-CoV-2 Sequences in Belgium"
 
+  # omicron:
+  #   region: Europe
+  #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+  #   title: "SARS-CoV-2 Omicron phylogeny"
+
+  eta_large:
+    region: Europe
+    colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+    title: "SARS-CoV-2 B.1.525 phylogeny"
+
+  # eta_small:
+  #   region: Europe
+  #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+  #   title: "SARS-CoV-2 B.1.525 (small dataset) phylogeny"
+
+  # AY.4.2:
+  #   region: global
+  #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+  #   title: "SARS-CoV-2 AY.4.2 ML phylogeny"
+
   # B.1.525:
   #   region: Europe
   #   country: Belgium
@@ -23,7 +43,7 @@ builds:
   #   region: Europe
   #   country: Belgium
   #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
-  #   title: "SARS-CoV-2 B.1.214 (insertion variant) Sequences in Belgium"
+  #   title: "SARS-CoV-2 B.1.214 + A.2.5 ML phylogeny"
 
   # B.1.617:
   #   region: Europe
@@ -43,11 +63,11 @@ builds:
   #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
   #   title: "SARS-CoV-2 B.1.617.2 Sequences prior to May 2021"
 
-  delta:
-    region: Europe
-    country: Belgium
-    colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
-    title: "SARS-CoV-2 Delta Sequences from India, France, and Belgium prior to May 2021"
+  # delta:
+  #   region: Europe
+  #   country: Belgium
+  #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+  #   title: "SARS-CoV-2 Delta Sequences highlighting Belgium."
 
   # B.1.619-B.1.620:
   #   region: Europe
