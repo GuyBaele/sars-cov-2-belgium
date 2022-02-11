@@ -9,6 +9,7 @@ Example:
     $ python run.py --variantList B.1.617
 """
 import argparse  # TODO: convert from argparse to argh
+import os
 import subprocess
 from typing import List
 
@@ -83,11 +84,12 @@ def concatenate_fastas(fastaList: List[str], debug: bool):
     if not debug:
         with open(outFileName, "w") as outFileHandle:
             for fname in fastaList:
-                with open(fname) as infile:
-                    for line in infile:
-                        if line.startswith(">"):
-                            print(line[1:].strip("\n"))
-                        outFileHandle.write(line)
+                if os.path.exists(fname):
+                    with open(fname) as infile:
+                        for line in infile:
+                            if line.startswith(">"):
+                                print(line[1:].strip("\n"))
+                            outFileHandle.write(line)
 
 
 def create_cm_call(
