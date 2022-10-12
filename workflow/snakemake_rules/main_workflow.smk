@@ -149,11 +149,13 @@ rule tree:
         """
         iqtree \
             -nt 18 \
-            -m GTR+F+R2 \
+            -mset GTR \
+            -m MFP \
             --redo \
             -s {input.alignment} \
             -v > {log} && mv results/fastas/{wildcards.build_name}.aligned.fasta.treefile {output.tree}
         """
+# -m GTR+F+R2 \ model for most builds
 
 
 rule refine:
