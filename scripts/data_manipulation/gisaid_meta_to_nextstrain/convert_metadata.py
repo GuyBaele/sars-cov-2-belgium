@@ -90,7 +90,7 @@ def format_columns(df: pd.DataFrame, seq_lens):
     df['url'] = 'https://www.gisaid.org'
     df['title'] = '?'
     df['paper_url'] = '?'
-    df['date_submitted'] = '?'
+    df['date_submitted'] = df['Collection date'].apply(fill_incomplete_date)
     df['purpose_of_sequencing'] = '?'
 
     df = drop_imprecise_dates(df)
