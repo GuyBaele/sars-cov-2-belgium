@@ -12,10 +12,25 @@ builds:
   #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
   #   title: "SARS-CoV-2 Omicron phylogeny"
 
-  eta_large:
+  # eta_large:
+  #   region: Europe
+  #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+  #   title: "SARS-CoV-2 B.1.525 phylogeny"
+
+  # BA.2.12.1:
+  #   region: Europe
+  #   colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+  #   title: "SARS-CoV-2 BA.2.12.2 phylogeny"
+
+  21K_BA.1:
     region: Europe
     colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
-    title: "SARS-CoV-2 B.1.525 phylogeny"
+    title: "SARS-CoV-2 BA.2.12.2 phylogeny"
+
+  21L_BA.2:
+    region: Europe
+    colors: "my_profiles/sars-cov-2-belgium/colors.tsv"
+    title: "SARS-CoV-2 BA.2.12.2 phylogeny"
 
   # eta_small:
   #   region: Europe
