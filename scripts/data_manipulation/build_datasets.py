@@ -472,7 +472,7 @@ def read_all_sequence_lists():
     """
     # Name of the directory we care about
     seqListDir = "data/sequence_lists/"
-    print(f"Creating a master sequence list from {seqListDir}.")
+    print(f"Creating a master sequence list from {seqListDir}...")
 
     # Empty set to store our output
     allSeqs = set([])
@@ -484,7 +484,7 @@ def read_all_sequence_lists():
                     # Remove \n characters
                     line = line.strip()
                     allSeqs.add(line)
-    print(f"Sequence list initialized with {len(allSeqs)} sequences.")
+    print(f"Sequence list initialized with {len(allSeqs)} sequences!")
     return allSeqs
 
 
@@ -493,7 +493,7 @@ def read_excludes():
     """Read the exclude list to give us the set of what we should ignore."""
     # Name of the file we are reading
     excludeFile = "defaults/exclude.txt"
-    print(f"Creating a master exclude list from {excludeFile}")
+    print(f"Creating a master exclude list from {excludeFile}...")
 
     # Empty set to store our outuput
     exclude = set([])
@@ -502,17 +502,17 @@ def read_excludes():
         for line in f.readlines():
             line = line.strip()
             exclude.add(line)
-    print(f"Initialized exclude list with {len(exclude)} sequences.")
+    print(f"Initialized exclude list with {len(exclude)} sequences!")
     return exclude
 
 
 # @cache_it(limit=1000, expire=60 * 60 * CACHE_HOURS)
 def count_lines_in_fasta(fname):
-    print(f"Processing {fname} for total fasta entries.")
+    print(f"Processing {fname} for total fasta entry count (this could take a while)...")
     call = ["grep", "-c", '">"', fname]
     lines = subprocess.Popen(" ".join(call), shell=True, stdout=subprocess.PIPE)
     nLines = int(lines.stdout.read().strip())
-    print(f"Found {nLines} fasta entries.")
+    print(f"Found {nLines} fasta entries!")
     return nLines
 
 
@@ -521,7 +521,7 @@ def coarse_downsample(df):
     p1 = 0.0  # drop DK and UK sequences
     p2 = 0.0  # drop non-european sequences
     force_includes = read_includes()
-    print(f"Started downsampling with {len(df.index)} rows.")
+    print(f"Started downsampling with {len(df.index)} rows...")
     drops = []
     for index, row in df.iterrows():
         if df.at[index, "country"] != "Belgium":
@@ -542,7 +542,7 @@ def coarse_downsample(df):
             elif not df.at[index, "date_submitted"]:
                 drops.append(index)
 
-    print(f"Attempting to remove {len(drops)} rows.")
+    print(f"Attempting to remove {len(drops)} rows...")
     df = df.drop(index=drops).reset_index()  # drop the noted sequences
     print(f"Final dataset of {len(df.index)} rows.")
     return df
